@@ -1,0 +1,125 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  background: #050508;
+}
+
+/* Rich cosmic gradient backdrop */
+.kroma-bg {
+  background:
+    radial-gradient(1200px 600px at 15% -10%, rgba(139, 92, 246, 0.25), transparent 60%),
+    radial-gradient(900px 500px at 90% 10%, rgba(236, 72, 153, 0.18), transparent 60%),
+    radial-gradient(800px 500px at 50% 100%, rgba(56, 189, 248, 0.12), transparent 60%),
+    #050508;
+}
+
+/* Animated aurora */
+.kroma-aurora::before {
+  content: "";
+  position: absolute;
+  inset: -20%;
+  background:
+    conic-gradient(from 90deg at 50% 50%, rgba(139, 92, 246, 0.15), rgba(236, 72, 153, 0.1), rgba(59, 130, 246, 0.12), rgba(139, 92, 246, 0.15));
+  filter: blur(80px);
+  animation: spin 30s linear infinite;
+  z-index: 0;
+  pointer-events: none;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Gradient text */
+.kroma-gradient-text {
+  background: linear-gradient(135deg, #c4b5fd 0%, #a78bfa 30%, #e879f9 65%, #f0abfc 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+/* Glass card */
+.kroma-card {
+  background: rgba(20, 18, 38, 0.55);
+  border: 1px solid rgba(139, 92, 246, 0.18);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow:
+    0 10px 40px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.kroma-btn-primary {
+  background: linear-gradient(135deg, #7c3aed 0%, #a855f7 50%, #ec4899 100%);
+  box-shadow: 0 8px 30px rgba(124, 58, 237, 0.45), 0 0 60px rgba(168, 85, 247, 0.15);
+  transition: transform 0.15s ease, box-shadow 0.2s ease;
+}
+.kroma-btn-primary:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 40px rgba(124, 58, 237, 0.6), 0 0 80px rgba(168, 85, 247, 0.2);
+}
+.kroma-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Preset chip */
+.kroma-chip {
+  background: rgba(139, 92, 246, 0.08);
+  border: 1px solid rgba(139, 92, 246, 0.2);
+  transition: all 0.15s ease;
+}
+.kroma-chip:hover {
+  background: rgba(139, 92, 246, 0.18);
+  border-color: rgba(167, 139, 250, 0.5);
+}
+.kroma-chip.active {
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.5), rgba(236, 72, 153, 0.4));
+  border-color: rgba(232, 121, 249, 0.6);
+  color: white;
+}
+
+/* Pulsing dot */
+.kroma-pulse {
+  position: relative;
+}
+.kroma-pulse::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: currentColor;
+  opacity: 0.6;
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+@keyframes pulse {
+  0%, 100% { transform: scale(1); opacity: 0.6; }
+  50% { transform: scale(1.8); opacity: 0; }
+}
+
+/* Loader shimmer */
+.kroma-shimmer {
+  background: linear-gradient(90deg, rgba(139, 92, 246, 0.05) 0%, rgba(236, 72, 153, 0.15) 50%, rgba(139, 92, 246, 0.05) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.8s linear infinite;
+}
+@keyframes shimmer {
+  to { background-position: -200% 0; }
+}
+
+/* Nice scrollbar */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgba(139, 92, 246, 0.3);
+  border-radius: 10px;
+}
+::-webkit-scrollbar-thumb:hover { background: rgba(139, 92, 246, 0.5); }
