@@ -6,6 +6,8 @@ import { BeforeAfter } from "@/components/BeforeAfter";
 import { FeaturedShowcase } from "@/components/FeaturedShowcase";
 import { KROMA_PRESETS } from "@/lib/kroma-prompt";
 import { SITE_CONFIG } from "@/lib/site-config";
+import { KeysPanel } from "@/components/KeysPanel";
+import { loadUserKeys, userKeyHeaders } from "@/lib/user-keys";
 
 type HistoryItem = {
   id: number;
@@ -49,6 +51,12 @@ export default function KromaPage() {
     anyConfigured: boolean;
   } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const styleRefInput = useRef<HTMLInputElement>(null);
+  const outfitRefInput = useRef<HTMLInputElement>(null);
+  const [styleRef, setStyleRef] = useState<File | null>(null);
+  const [stylePreview, setStylePreview] = useState<string | null>(null);
+  const [outfitRef, setOutfitRef] = useState<File | null>(null);
+  const [outfitPreview, setOutfitPreview] = useState<string | null>(null);
 
   const loadHistory = async () => {
     try {
@@ -64,7 +72,12 @@ export default function KromaPage() {
     loadHistory();
     fetch("/api/status")
       .then((r) => r.json())
-      .then(setProviderStatus)
+      .then((s) => {
+        setProviderStatus(s);
+        const user = loadUserKeys();
+        const userHas = !!(user.gemini || user.openrouter || user.grok);
+        if (!s.anyConfigured && !userHas) setDemoMode(true);
+      })
       .catch(() => {});
   }, []);
 
@@ -159,9 +172,15 @@ export default function KromaPage() {
         instruction.trim() || `Apply the ${preset} preset as described.`
       );
       if (preset) form.append("preset", preset);
+      if (styleRef) form.append("styleRef", await compressImage(styleRef));
+      if (outfitRef) form.append("outfitRef", await compressImage(outfitRef));
 
       const editUrl = demoMode ? "/api/edit?demo=true" : "/api/edit";
-      const res = await fetch(editUrl, { method: "POST", body: form });
+      const res = await fetch(editUrl, {
+        method: "POST",
+        body: form,
+        headers: userKeyHeaders(loadUserKeys()),
+      });
 
       // Robust response parsing — the server sometimes returns HTML (e.g. on
       // 413 / 504 / platform errors). Don't blindly call res.json().
@@ -242,6 +261,26 @@ export default function KromaPage() {
     setPreset(null);
     setNotes("");
     setError(null);
+    setStyleRef(null);
+    setStylePreview(null);
+    setOutfitRef(null);
+    setOutfitPreview(null);
+  };
+
+  const pickRef = (f: File | undefined, kind: "style" | "outfit") => {
+    if (!f) return;
+    if (!f.type.startsWith("image/") && !/\.(jpe?g|png|webp|gif|jfif)$/i.test(f.name)) {
+      setError("Please choose a JPG or PNG for the reference image.");
+      return;
+    }
+    const url = URL.createObjectURL(f);
+    if (kind === "style") {
+      setStyleRef(f);
+      setStylePreview(url);
+    } else {
+      setOutfitRef(f);
+      setOutfitPreview(url);
+    }
   };
 
   return (
@@ -275,12 +314,12 @@ export default function KromaPage() {
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-violet-400/30 bg-violet-500/10 text-violet-200 text-xs font-semibold uppercase tracking-[0.2em] mb-6">
           ✨ Built by a CSBS Student
         </div>
-        <h1 className="text-5xl md:text-7xl font-black tracking-tight leading-[1.05]">
-          <span className="kroma-gradient-text">The smartest way</span>
+        <h1 className="kroma-display text-5xl md:text-7xl font-semibold tracking-tight leading-[1.08] kroma-gradient-text">
+          The smartest way
           <br />
-          <span className="text-white">to edit, enhance,</span>
+          to edit, enhance,
           <br />
-          <span className="text-white">and reimagine your image.</span>
+          and reimagine your image.
         </h1>
         <p className="mt-6 text-slate-300/80 text-lg md:text-xl max-w-2xl mx-auto">
           Your personal AI photo studio right in your pocket —
@@ -347,7 +386,78 @@ export default function KromaPage() {
               )}
             </div>
 
-            {/* Presets */}
+            <KeysPanel />
+
+            {/* Reference images */}
+            <div className="kroma-card rounded-3xl p-5">
+              <Label>Optional references</Label>
+              <p className="text-[11px] text-slate-400 mb-3 -mt-1">
+                Recreate a look you saw online, or dress the person in a specific outfit. Face stays yours.
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <input
+                    ref={styleRefInput}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => pickRef(e.target.files?.[0], "style")}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => styleRefInput.current?.click()}
+                    className="w-full aspect-square rounded-2xl border-2 border-dashed border-sky-400/30 hover:border-sky-400/70 hover:bg-sky-500/5 transition overflow-hidden grid place-items-center p-2"
+                  >
+                    {stylePreview ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={stylePreview} alt="style ref" className="w-full h-full object-cover rounded-xl" />
+                    ) : (
+                      <div className="text-center px-2">
+                        <div className="text-xl mb-1">🎯</div>
+                        <div className="text-[11px] font-semibold text-slate-200">Recreate this look</div>
+                        <div className="text-[10px] text-slate-500 mt-0.5">mood · vibe · scene</div>
+                      </div>
+                    )}
+                  </button>
+                  {styleRef && (
+                    <button type="button" onClick={() => { setStyleRef(null); setStylePreview(null); }} className="mt-1 w-full text-[10px] text-slate-400 hover:text-white">
+                      Remove
+                    </button>
+                  )}
+                </div>
+                <div>
+                  <input
+                    ref={outfitRefInput}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => pickRef(e.target.files?.[0], "outfit")}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => outfitRefInput.current?.click()}
+                    className="w-full aspect-square rounded-2xl border-2 border-dashed border-pink-400/30 hover:border-pink-400/70 hover:bg-pink-500/5 transition overflow-hidden grid place-items-center p-2"
+                  >
+                    {outfitPreview ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={outfitPreview} alt="outfit ref" className="w-full h-full object-cover rounded-xl" />
+                    ) : (
+                      <div className="text-center px-2">
+                        <div className="text-xl mb-1">👗</div>
+                        <div className="text-[11px] font-semibold text-slate-200">Outfit / dress</div>
+                        <div className="text-[10px] text-slate-500 mt-0.5">wear this clothing</div>
+                      </div>
+                    )}
+                  </button>
+                  {outfitRef && (
+                    <button type="button" onClick={() => { setOutfitRef(null); setOutfitPreview(null); }} className="mt-1 w-full text-[10px] text-slate-400 hover:text-white">
+                      Remove
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
             <div className="kroma-card rounded-3xl p-5">
               <Label>2. Pick a Preset (optional)</Label>
               <div className="grid grid-cols-2 gap-2">
@@ -366,7 +476,6 @@ export default function KromaPage() {
               </div>
             </div>
 
-            {/* Instruction */}
             <div className="kroma-card rounded-3xl p-5">
               <Label>3. Describe Your Edit</Label>
               <textarea
@@ -398,7 +507,6 @@ export default function KromaPage() {
                           ? "border-emerald-400/40 bg-emerald-500/10 text-emerald-300"
                           : "border-white/10 bg-white/5 text-slate-500"
                       }`}
-                      title={p.configured ? `${p.label} — configured` : `${p.label} — not configured`}
                     >
                       <span className={`inline-block w-1.5 h-1.5 rounded-full mr-1.5 align-middle ${p.configured ? "bg-emerald-400" : "bg-slate-600"}`} />
                       {p.label}
@@ -408,12 +516,13 @@ export default function KromaPage() {
               )}
 
               {providerStatus && !providerStatus.anyConfigured && (
-                <div className="mt-3 text-xs text-amber-300 bg-amber-500/10 border border-amber-400/30 rounded-xl px-3 py-2">
-                  ⚠️ No API key detected. Add <code className="text-amber-200">GEMINI_API_KEY</code>, <code className="text-amber-200">OPENAI_API_KEY</code>, or <code className="text-amber-200">OPENROUTER_API_KEY</code> to your <code className="text-amber-200">.env</code> file.
+                <div className="mt-3 text-xs text-amber-200/90 bg-amber-500/10 border border-amber-400/30 rounded-xl px-3 py-2 leading-relaxed">
+                  🔑 No AI key detected yet. Add <code className="text-amber-100">GEMINI_API_KEY</code> (free),{" "}
+                  <code className="text-amber-100">OPENROUTER_API_KEY</code>, or{" "}
+                  <code className="text-amber-100">HF_API_KEY</code> to your environment and restart. Until then, edits use a local preview effect.
                 </div>
               )}
 
-              {/* Demo mode toggle — great for recording video walkthroughs */}
               <div className="mt-4 rounded-2xl border border-fuchsia-400/25 bg-fuchsia-500/5 p-3 flex items-start gap-3">
                 <button
                   onClick={() => setDemoMode(!demoMode)}
@@ -423,20 +532,16 @@ export default function KromaPage() {
                     demoMode ? "bg-gradient-to-r from-violet-500 to-pink-500" : "bg-white/10"
                   }`}
                 >
-                  <span
-                    className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition ${
-                      demoMode ? "left-[18px]" : "left-0.5"
-                    }`}
-                  />
+                  <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition ${demoMode ? "left-[18px]" : "left-0.5"}`} />
                 </button>
                 <div className="flex-1">
                   <div className="text-xs font-bold uppercase tracking-widest text-fuchsia-200 mb-0.5">
-                    🎬 Demo Mode {demoMode && <span className="ml-1 text-emerald-300">ON</span>}
+                    Local preview {demoMode && <span className="ml-1 text-emerald-300">ON</span>}
                   </div>
                   <p className="text-[11px] text-slate-400 leading-relaxed">
                     {demoMode
-                      ? "✅ Real local filters applied (B&W · Cinematic · Studio · Enhance · Warm · Cool) — visibly different results, identity preserved, no API needed."
-                      : "Turn ON if paid providers are out of credits. Applies real image filters locally so your demo video always works."}
+                      ? "Real local filters (B&W, cinematic, studio, enhance). Face stays yours. Not a full AI scene swap."
+                      : "Turn on if paid providers are out of credits."}
                   </p>
                 </div>
               </div>
@@ -446,69 +551,24 @@ export default function KromaPage() {
                 disabled={loading || !file}
                 className="kroma-btn-primary mt-5 w-full py-4 rounded-2xl font-black uppercase tracking-widest text-sm text-white"
               >
-                {loading ? (
-                  <span className="inline-flex items-center gap-2">
-                    <Spinner />
-                    Kroma is editing…
-                  </span>
-                ) : (
-                  <>🚀 Generate with Kroma</>
-                )}
+                {loading ? "Kroma is editing…" : "Generate with Kroma"}
               </button>
 
               {error && (
                 <div className="mt-4 rounded-2xl overflow-hidden border border-rose-400/30 bg-rose-500/5">
                   <div className="px-4 py-3 border-b border-rose-400/20 flex items-center gap-2">
-                    <span className="text-lg">
-                      {errorCode === "OUT_OF_CREDITS" || errorCode === "QUOTA_EXCEEDED" ? "💳" : "⚠️"}
-                    </span>
-                    <div className="text-sm font-semibold text-rose-200 flex-1">
-                      {errorCode === "OUT_OF_CREDITS"
-                        ? "Out of OpenRouter credits"
-                        : errorCode === "QUOTA_EXCEEDED"
-                          ? "Free-tier image generation is disabled on your key"
-                          : "Something went wrong"}
-                    </div>
-                    <button
-                      onClick={submit}
-                      disabled={loading || !file}
-                      className="text-[10px] uppercase tracking-widest font-bold px-3 py-1.5 rounded-full bg-gradient-to-r from-violet-600 to-pink-600 hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      ↻ Try again
+                    <div className="text-sm font-semibold text-rose-200 flex-1">Something went wrong</div>
+                    <button onClick={submit} disabled={loading || !file} className="text-[10px] uppercase tracking-widest font-bold px-3 py-1.5 rounded-full bg-gradient-to-r from-violet-600 to-pink-600">
+                      Try again
                     </button>
                   </div>
-                  <div className="px-4 py-3 text-sm text-slate-300 leading-relaxed break-words">
-                    {error}
-                  </div>
-
+                  <div className="px-4 py-3 text-sm text-slate-300 leading-relaxed break-words">{error}</div>
                   {errorFix && (
-                    <div className="px-4 py-4 bg-black/30 border-t border-rose-400/20 space-y-4">
-                      <div>
-                        <div className="text-xs uppercase tracking-widest text-emerald-300 font-bold mb-2">
-                          ✅ {errorFix.title}
-                        </div>
-                        <ol className="text-sm text-slate-200 space-y-1.5 list-decimal list-inside">
-                          {errorFix.steps.map((s, i) => (
-                            <li key={i}>
-                              <LinkifiedText text={s} />
-                            </li>
-                          ))}
-                        </ol>
-                      </div>
-                      {errorFix.alternative && (
-                        <div className="pt-3 border-t border-white/5">
-                          <div className="text-xs uppercase tracking-widest text-violet-300 font-bold mb-2">
-                            🪄 {errorFix.alternative.title}
-                          </div>
-                          <ol className="text-sm text-slate-200 space-y-1.5 list-decimal list-inside">
-                            {errorFix.alternative.steps.map((s, i) => (
-                              <li key={i}>
-                                <LinkifiedText text={s} />
-                              </li>
-                            ))}
-                          </ol>
-                        </div>
-                      )}
+                    <div className="px-4 py-4 bg-black/30 border-t border-rose-400/20 text-sm text-slate-200">
+                      <div className="text-xs uppercase tracking-widest text-emerald-300 font-bold mb-2">{errorFix.title}</div>
+                      <ol className="list-decimal list-inside space-y-1">
+                        {errorFix.steps.map((s) => <li key={s}>{s}</li>)}
+                      </ol>
                     </div>
                   )}
                 </div>
@@ -516,7 +576,6 @@ export default function KromaPage() {
             </div>
           </div>
 
-          {/* Right column: result */}
           <div className="lg:col-span-3">
             <div className="kroma-card rounded-3xl p-5 min-h-[520px] flex flex-col">
               <div className="flex items-center justify-between mb-4">
@@ -528,16 +587,9 @@ export default function KromaPage() {
                         via {usedProvider}
                       </span>
                     )}
-                    {duration && (
-                      <span className="text-xs text-slate-400">
-                        {(duration / 1000).toFixed(1)}s
-                      </span>
-                    )}
-                    <button
-                      onClick={download}
-                      className="text-xs font-semibold px-3 py-1.5 rounded-full bg-gradient-to-r from-violet-600 to-pink-600 hover:opacity-90"
-                    >
-                      ⬇ Download
+                    {duration && <span className="text-xs text-slate-400">{(duration / 1000).toFixed(1)}s</span>}
+                    <button onClick={download} className="text-xs font-semibold px-3 py-1.5 rounded-full bg-gradient-to-r from-violet-600 to-pink-600">
+                      Download
                     </button>
                   </div>
                 )}
@@ -547,34 +599,22 @@ export default function KromaPage() {
                 <div className="flex-1 grid place-items-center">
                   <div className="w-full max-w-md">
                     <div className="kroma-shimmer h-64 w-full rounded-2xl" />
-                    <div className="mt-6 text-center">
-                      <div className="text-violet-200 font-semibold">
-                        Analyzing your photo…
-                      </div>
-                      <div className="text-xs text-slate-500 mt-1">
-                        Locking identity · Preserving details · Rendering the edit
-                      </div>
-                    </div>
+                    <div className="mt-6 text-center text-violet-200 font-semibold">Analyzing your photo…</div>
                   </div>
                 </div>
               )}
 
               {!loading && !result && preview && (
-                <div className="flex-1 grid place-items-center">
-                  <div className="text-center max-w-sm">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={preview} alt="preview" className="rounded-2xl opacity-40 max-h-80 mx-auto" />
-                    <div className="mt-6 text-slate-400">
-                      Your edit will appear here.
-                    </div>
-                  </div>
+                <div className="flex-1 grid place-items-center text-center">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={preview} alt="preview" className="rounded-2xl opacity-40 max-h-80 mx-auto" />
+                  <div className="mt-4 text-slate-400">Your edit will appear here.</div>
                 </div>
               )}
 
               {!loading && !result && !preview && (
                 <div className="flex-1 grid place-items-center text-center">
                   <div>
-                    <div className="text-6xl mb-4">🎨</div>
                     <h3 className="text-xl font-bold text-white">Ready when you are.</h3>
                     <p className="text-slate-400 mt-2 text-sm max-w-xs mx-auto">
                       Upload a photo, describe your vision, and Kroma will reimagine it — while keeping you exactly you.
@@ -588,9 +628,6 @@ export default function KromaPage() {
                   <BeforeAfter before={preview} after={result} />
                   {notes && (
                     <div className="mt-4 p-4 rounded-2xl bg-violet-500/5 border border-violet-400/20 text-sm text-slate-300">
-                      <div className="text-xs uppercase tracking-widest text-violet-300 font-bold mb-1">
-                        Kroma&apos;s Notes
-                      </div>
                       {notes}
                     </div>
                   )}
@@ -601,149 +638,112 @@ export default function KromaPage() {
         </div>
       </section>
 
-      {/* Featured showcase — pre-baked real edits, always visible */}
       <FeaturedShowcase />
 
-      {/* How it works */}
       <section id="how" className="relative z-10 px-6 lg:px-10 pb-24 max-w-6xl mx-auto">
         <div className="text-center mb-12">
           <h2 className="text-4xl md:text-5xl font-black text-white">
             How <span className="kroma-gradient-text">Kroma</span> keeps you… you.
           </h2>
-          <p className="text-slate-400 mt-3 max-w-2xl mx-auto">
-            Traditional AI editors morph faces, add extra fingers, and warp objects. Kroma is built differently.
-          </p>
         </div>
         <div className="grid md:grid-cols-3 gap-5">
-          <Feature
-            icon="🧬"
-            title="Identity Lock"
-            body="Every prompt is wrapped with strict identity-preservation rules that Gemini 2.5 enforces — face, features and body proportions stay pixel-faithful."
-          />
-          <Feature
-            icon="✋"
-            title="Anatomy Guard"
-            body="Explicit constraints prevent extra fingers, warped hands, or missing limbs. The edit only touches what you asked for."
-          />
-          <Feature
-            icon="🎯"
-            title="Intent Aware"
-            body="Presets like Background Swap, Studio Portrait, or Outfit Change use tuned sub-prompts to isolate the change from you."
-          />
+          <Feature icon="🧬" title="Identity Lock" body="Every prompt is wrapped with strict identity-preservation rules — face, features and body proportions stay faithful." />
+          <Feature icon="✋" title="Anatomy Guard" body="Explicit constraints prevent extra fingers, warped hands, or missing limbs." />
+          <Feature icon="🎯" title="Intent Aware" body="Presets isolate the change you asked for from everything else." />
         </div>
       </section>
 
-      {/* Gallery */}
       {history.length > 0 && (
         <section id="gallery" className="relative z-10 px-6 lg:px-10 pb-24 max-w-7xl mx-auto">
           <div className="flex items-end justify-between mb-6 flex-wrap gap-3">
             <div>
               <h2 className="text-3xl md:text-4xl font-black text-white">Recent creations</h2>
               <p className="text-slate-400 text-sm mt-1">
-                {history.length} edit{history.length !== 1 ? "s" : ""} · Hover any card to remove it.
+                {history.length} edit{history.length !== 1 ? "s" : ""} · tap one to compare before / after
               </p>
             </div>
             <button
               onClick={async () => {
-                if (!confirm("Delete ALL edits from your gallery? This cannot be undone.")) return;
+                if (!confirm("Delete ALL edits from your gallery?")) return;
                 await fetch("/api/history?all=true", { method: "DELETE" });
                 loadHistory();
               }}
-              className="text-xs font-semibold px-3 py-2 rounded-full border border-rose-400/40 text-rose-200 hover:bg-rose-500/10 transition"
+              className="text-xs font-semibold px-3 py-2 rounded-full border border-rose-400/40 text-rose-200"
             >
-              🗑 Clear all
+              Clear all
             </button>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
             {history.map((h) => (
-              <div key={h.id} className="kroma-card rounded-2xl overflow-hidden group relative">
+              <button
+                key={h.id}
+                type="button"
+                onClick={async () => {
+                  setPreview(h.originalImage);
+                  setResult(h.editedImage);
+                  setInstruction(h.prompt);
+                  setPreset(h.preset);
+                  setNotes("");
+                  setError(null);
+                  try {
+                    const res = await fetch(h.originalImage);
+                    const blob = await res.blob();
+                    setFile(new File([blob], "original.jpg", { type: blob.type || "image/jpeg" }));
+                  } catch {
+                    setFile(null);
+                  }
+                  document.getElementById("editor")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+                className="kroma-card rounded-2xl overflow-hidden group relative text-left"
+              >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={h.editedImage}
-                  alt={h.prompt}
-                  className="w-full aspect-square object-cover group-hover:scale-[1.02] transition"
-                />
-                <button
-                  onClick={async () => {
-                    if (!confirm(`Delete this edit?\n\n"${h.prompt.slice(0, 80)}"`)) return;
+                <img src={h.editedImage} alt={h.prompt} className="w-full aspect-square object-cover" />
+                <span
+                  role="button"
+                  onClick={async (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
                     await fetch(`/api/history?id=${h.id}`, { method: "DELETE" });
                     loadHistory();
                   }}
-                  className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/70 backdrop-blur border border-white/20 text-white/90 opacity-0 group-hover:opacity-100 transition hover:bg-rose-500/80 grid place-items-center"
-                  title="Delete this edit"
-                  aria-label="Delete"
+                  className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/70 text-white opacity-0 group-hover:opacity-100 grid place-items-center"
                 >
                   ✕
-                </button>
-                <div className="p-3">
-                  <div className="text-xs text-slate-300 line-clamp-2">{h.prompt}</div>
-                  {h.preset && (
-                    <div className="mt-1.5 inline-block text-[10px] uppercase tracking-widest px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-200 font-semibold">
-                      {h.preset}
-                    </div>
-                  )}
-                </div>
-              </div>
+                </span>
+                <div className="p-3 text-xs text-slate-300 line-clamp-2">{h.prompt}</div>
+              </button>
             ))}
           </div>
         </section>
       )}
 
-      {/* Footer */}
       <footer className="relative z-10 border-t border-white/5 px-6 lg:px-10 py-12 text-center">
         <KromaLogo className="justify-center mb-4" />
         <p className="text-sm text-slate-300 max-w-md mx-auto">
           The smartest way to edit, enhance, and reimagine your image.
         </p>
-
-        {/* Contact / social row */}
         <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-          <a
-            href={`mailto:${SITE_CONFIG.email}`}
-            className="text-xs font-semibold px-4 py-2 rounded-full border border-violet-400/30 bg-violet-500/10 text-violet-200 hover:bg-violet-500/20 transition inline-flex items-center gap-2"
-          >
-            <span>📧</span> {SITE_CONFIG.email}
+          <a href={`mailto:${SITE_CONFIG.email}`} className="text-xs font-semibold px-4 py-2 rounded-full border border-violet-400/30 bg-violet-500/10 text-violet-200">
+            {SITE_CONFIG.email}
           </a>
-          <a
-            href={SITE_CONFIG.linkedin}
-            target="_blank"
-            rel="noopener noreferrer external"
-            className="text-xs font-semibold px-4 py-2 rounded-full border border-sky-400/30 bg-sky-500/10 text-sky-200 hover:bg-sky-500/20 transition inline-flex items-center gap-2"
-          >
-            <span>🔗</span> LinkedIn
+          <a href={SITE_CONFIG.linkedin} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold px-4 py-2 rounded-full border border-sky-400/30 bg-sky-500/10 text-sky-200">
+            LinkedIn
           </a>
-          <a
-            href={SITE_CONFIG.github}
-            target="_blank"
-            rel="noreferrer"
-            className="text-xs font-semibold px-4 py-2 rounded-full border border-white/20 bg-white/5 text-white hover:bg-white/10 transition inline-flex items-center gap-2"
-          >
-            <span>🐙</span> GitHub
+          <a href={SITE_CONFIG.github} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold px-4 py-2 rounded-full border border-white/20 bg-white/5 text-white">
+            GitHub
           </a>
         </div>
-
         <p className="text-xs text-slate-500 mt-6">
           Built with 💜 by <b className="text-slate-300">{SITE_CONFIG.authorName}</b> — {SITE_CONFIG.college}
-        </p>
-        <p className="text-[10px] text-slate-600 mt-1">
-          Next.js 16 · TypeScript · Tailwind CSS · PostgreSQL · Drizzle ORM · Gemini 2.5
         </p>
       </footer>
     </main>
   );
 }
 
-function Label({
-  children,
-  className = "",
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
+function Label({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return (
-    <div
-      className={`text-[11px] font-bold uppercase tracking-[0.25em] text-violet-300 mb-3 ${className}`}
-    >
+    <div className={`text-[11px] font-bold uppercase tracking-[0.25em] text-violet-300 mb-3 ${className}`}>
       {children}
     </div>
   );
@@ -751,59 +751,16 @@ function Label({
 
 function Badge({ children }: { children: React.ReactNode }) {
   return (
-    <span className="px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-slate-300">
-      {children}
-    </span>
+    <span className="px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-slate-300">{children}</span>
   );
 }
 
-function Feature({
-  icon,
-  title,
-  body,
-}: {
-  icon: string;
-  title: string;
-  body: string;
-}) {
+function Feature({ icon, title, body }: { icon: string; title: string; body: string }) {
   return (
     <div className="kroma-card rounded-3xl p-6">
       <div className="text-3xl mb-3">{icon}</div>
       <h3 className="text-lg font-bold text-white mb-2">{title}</h3>
       <p className="text-sm text-slate-400 leading-relaxed">{body}</p>
     </div>
-  );
-}
-
-function Spinner() {
-  return (
-    <svg className="animate-spin w-4 h-4" viewBox="0 0 24 24" fill="none">
-      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-    </svg>
-  );
-}
-
-/** Renders text and turns any http(s) URL into a clickable link. */
-function LinkifiedText({ text }: { text: string }) {
-  const parts = text.split(/(https?:\/\/[^\s)]+)/g);
-  return (
-    <>
-      {parts.map((p, i) =>
-        /^https?:\/\//.test(p) ? (
-          <a
-            key={i}
-            href={p}
-            target="_blank"
-            rel="noreferrer"
-            className="text-violet-300 hover:text-violet-200 underline decoration-violet-400/40 underline-offset-2"
-          >
-            {p}
-          </a>
-        ) : (
-          <span key={i}>{p}</span>
-        )
-      )}
-    </>
   );
 }

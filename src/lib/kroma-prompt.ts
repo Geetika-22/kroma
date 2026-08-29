@@ -33,6 +33,8 @@ const STYLE_HINTS: Record<string, string> = {
 export function buildKromaPrompt(opts: {
   instruction: string;
   preset?: string | null;
+  hasStyleRef?: boolean;
+  hasOutfitRef?: boolean;
 }): string {
   const preset = opts.preset?.toLowerCase();
   const styleHint = preset && STYLE_HINTS[preset] ? STYLE_HINTS[preset] : "";
@@ -40,11 +42,26 @@ export function buildKromaPrompt(opts: {
   const editLine = opts.instruction.trim();
   const styleLine = styleHint ? ` ${styleHint}` : "";
 
+  const extra: string[] = [];
+  if (opts.hasOutfitRef) {
+    extra.push(
+      "An outfit reference image is attached. Recreate that garment (or a very close match in color, cut and fabric) on the person in the FIRST photo. Do not copy any other person's face from the reference."
+    );
+  }
+  if (opts.hasStyleRef) {
+    extra.push(
+      "A style/inspiration image is attached. Match its mood, lighting, color grade, background vibe and overall theme. Do not copy any other person's identity from the reference — only the look."
+    );
+  }
+
   return [
     `Edit this photo: ${editLine}.${styleLine}`,
+    extra.length ? extra.join(" ") : "",
     "",
     "Preserve everything else exactly as in the original — same face, same facial features, same skin tone, same age, same expression, same hair. Do not change identity. Keep the exact number of fingers, hands, arms and legs; do not add or remove any body parts. Keep body proportions, pose and gaze unchanged. Keep the true structure of every object in the scene. Only modify what the edit requests. Output must be photorealistic with no warping or artifacts.",
-  ].join("\n");
+  ]
+    .filter((line) => line !== "")
+    .join("\n");
 }
 
 export const KROMA_PRESETS = [

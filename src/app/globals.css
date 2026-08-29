@@ -2,11 +2,27 @@
 
 :root {
   color-scheme: dark;
+  --font-sans: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sora), var(--font-outfit), ui-sans-serif, sans-serif;
+}
+
+@theme inline {
+  --font-sans: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
 }
 
 html,
 body {
   background: #050508;
+  font-family: var(--font-sans);
+  letter-spacing: -0.011em;
+}
+
+h1,
+h2,
+h3,
+.kroma-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.045em;
 }
 
 /* Rich cosmic gradient backdrop */
@@ -37,9 +53,16 @@ body {
   }
 }
 
-/* Gradient text */
+/* Gradient text — runs lavender → violet → fuchsia down the full headline */
 .kroma-gradient-text {
-  background: linear-gradient(135deg, #c4b5fd 0%, #a78bfa 30%, #e879f9 65%, #f0abfc 100%);
+  background: linear-gradient(
+    165deg,
+    #ede9fe 0%,
+    #c4b5fd 22%,
+    #a78bfa 48%,
+    #e879f9 78%,
+    #f5d0fe 100%
+  );
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;

@@ -96,6 +96,20 @@ export function FeaturedShowcase() {
       </div>
 
       {/* Trust signals row */}
+      <div className="mt-10 kroma-card rounded-3xl p-6">
+        <div className="text-xs uppercase tracking-widest font-bold text-violet-300 mb-3">
+          Next ideas for Kroma
+        </div>
+        <ul className="text-sm text-slate-300 grid md:grid-cols-2 gap-2">
+          <li>→ Face-crop lock so the model never redraws identity</li>
+          <li>→ Batch studio: one prompt on 10 photos</li>
+          <li>→ Share links for before/after (`/e/id`)</li>
+          <li>→ LinkedIn / passport / festival prompt packs</li>
+          <li>→ Compare Gemini vs Grok side by side</li>
+          <li>→ Mobile PWA — Add to Home Screen</li>
+        </ul>
+      </div>
+
       <div className="mt-8 grid grid-cols-2 md:grid-cols-4 gap-3 text-center">
         <StatCard number="4" label="AI providers wired" />
         <StatCard number="8" label="Smart presets" />

@@ -22,13 +22,31 @@ type EditResult = {
   provider: string;
 };
 
+type ExtraRef = { mime: string; b64: string };
+
+async function formFileToRef(entry: FormDataEntryValue | null): Promise<ExtraRef | null> {
+  if (!(entry instanceof File) || entry.size === 0) return null;
+  if (entry.size > MAX_UPLOAD_BYTES) return null;
+  const buf = Buffer.from(await entry.arrayBuffer());
+  return { mime: entry.type || "image/jpeg", b64: buf.toString("base64") };
+}
+
+function readUserKey(req: NextRequest, header: string): string | undefined {
+  const v = req.headers.get(header)?.trim();
+  if (!v || v.length < 8 || v.length > 512) return undefined;
+  return v;
+}
+
 export async function POST(req: NextRequest) {
-  const geminiKey = process.env.GEMINI_API_KEY;
-  const openRouterKey = process.env.OPENROUTER_API_KEY;
+  const geminiKey =
+    readUserKey(req, "x-kroma-gemini-key") || process.env.GEMINI_API_KEY;
+  const openRouterKey =
+    readUserKey(req, "x-kroma-openrouter-key") || process.env.OPENROUTER_API_KEY;
+  const grokKey = readUserKey(req, "x-kroma-grok-key") || process.env.XAI_API_KEY;
   const openAiKey = process.env.OPENAI_API_KEY;
   const hfKey = process.env.HUGGINGFACE_API_KEY;
 
-  if (!geminiKey && !openRouterKey && !openAiKey && !hfKey) {
+  if (!geminiKey && !openRouterKey && !openAiKey && !hfKey && !grokKey) {
     return Response.json(
       {
         error:
@@ -47,6 +65,8 @@ export async function POST(req: NextRequest) {
   let preset: string | null = null;
   let mimeType = "";
   let cleanBase64 = "";
+  let styleRef: { mime: string; b64: string } | null = null;
+  let outfitRef: { mime: string; b64: string } | null = null;
 
   try {
     const contentType = req.headers.get("content-type") || "";
@@ -73,6 +93,9 @@ export async function POST(req: NextRequest) {
       const buf = Buffer.from(await file.arrayBuffer());
       cleanBase64 = buf.toString("base64");
       mimeType = file.type || "image/jpeg";
+
+      styleRef = await formFileToRef(form.get("styleRef"));
+      outfitRef = await formFileToRef(form.get("outfitRef"));
     } else {
       // JSON fallback
       const body = (await req.json()) as {
@@ -102,7 +125,12 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const fullPrompt = buildKromaPrompt({ instruction, preset });
+  const fullPrompt = buildKromaPrompt({
+    instruction,
+    preset,
+    hasStyleRef: !!styleRef,
+    hasOutfitRef: !!outfitRef,
+  });
   const started = Date.now();
 
   const errors: { provider: string; message: string; code?: string }[] = [];
@@ -116,6 +144,7 @@ export async function POST(req: NextRequest) {
         mimeType,
         cleanBase64,
         fullPrompt,
+        extraRefs: [styleRef, outfitRef].filter(Boolean) as { mime: string; b64: string }[],
       });
     } catch (err) {
       const parsed = parseError(err);
@@ -155,6 +184,7 @@ export async function POST(req: NextRequest) {
         mimeType,
         cleanBase64,
         fullPrompt,
+        extraRefs: [styleRef, outfitRef].filter(Boolean) as ExtraRef[],
       });
     } catch (err) {
       const parsed = parseError(err);
@@ -273,6 +303,7 @@ async function editWithGemini(opts: {
   mimeType: string;
   cleanBase64: string;
   fullPrompt: string;
+  extraRefs?: ExtraRef[];
 }): Promise<EditResult> {
   const ai = new GoogleGenAI({ apiKey: opts.apiKey });
   let lastErr: unknown = null;
@@ -289,6 +320,9 @@ async function editWithGemini(opts: {
             parts: [
               { text: opts.fullPrompt },
               { inlineData: { mimeType: opts.mimeType, data: opts.cleanBase64 } },
+              ...(opts.extraRefs ?? []).map((r) => ({
+                inlineData: { mimeType: r.mime, data: r.b64 },
+              })),
             ],
           },
         ],
@@ -417,6 +451,56 @@ async function editWithOpenAI(opts: {
     editedMime: "image/png",
     modelNotes: "",
     provider: "openai:gpt-image-1",
+  };
+}
+
+async function editWithGrok(opts: {
+  apiKey: string;
+  mimeType: string;
+  cleanBase64: string;
+  fullPrompt: string;
+}): Promise<EditResult> {
+  const buffer = Buffer.from(opts.cleanBase64, "base64");
+  const ext = opts.mimeType.includes("png") ? "png" : "jpg";
+  const blob = new Blob([new Uint8Array(buffer)], { type: opts.mimeType });
+
+  const form = new FormData();
+  form.append("model", "grok-imagine-image-2.0");
+  form.append("prompt", opts.fullPrompt);
+  form.append("image", blob, `input.${ext}`);
+
+  console.log(`[kroma] calling grok image edit (${buffer.length} bytes)`);
+  const res = await fetch("https://api.x.ai/v1/images/edits", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${opts.apiKey}` },
+    body: form,
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    if (res.status === 401 || res.status === 403) {
+      throw new Error(`Grok auth error (${res.status}): ${errText.slice(0, 200)}`);
+    }
+    if (res.status === 429) throw new Error(`Grok quota exceeded (429): ${errText.slice(0, 200)}`);
+    throw new Error(`Grok ${res.status}: ${errText.slice(0, 400)}`);
+  }
+
+  const data = (await res.json()) as {
+    data?: Array<{ b64_json?: string; url?: string }>;
+  };
+  const first = data.data?.[0];
+  let editedBase64 = first?.b64_json;
+  if (!editedBase64 && first?.url) {
+    const imgRes = await fetch(first.url);
+    if (!imgRes.ok) throw new Error(`Failed to fetch Grok image: ${imgRes.status}`);
+    editedBase64 = Buffer.from(await imgRes.arrayBuffer()).toString("base64");
+  }
+  if (!editedBase64) throw new Error("Grok returned no image data.");
+  return {
+    editedBase64,
+    editedMime: "image/jpeg",
+    modelNotes: "",
+    provider: "grok:imagine-image",
   };
 }
 
@@ -571,6 +655,7 @@ async function editWithOpenRouter(opts: {
   mimeType: string;
   cleanBase64: string;
   fullPrompt: string;
+  extraRefs?: ExtraRef[];
 }): Promise<EditResult> {
   const dataUrl = `data:${opts.mimeType};base64,${opts.cleanBase64}`;
   let lastErr: unknown = null;
@@ -606,6 +691,10 @@ async function editWithOpenRouter(opts: {
                 content: [
                   { type: "text", text: opts.fullPrompt },
                   { type: "image_url", image_url: { url: dataUrl } },
+                  ...(opts.extraRefs ?? []).map((r) => ({
+                    type: "image_url" as const,
+                    image_url: { url: `data:${r.mime};base64,${r.b64}` },
+                  })),
                 ],
               },
             ],

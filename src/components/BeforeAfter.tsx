@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export function BeforeAfter({
   before,
@@ -12,6 +12,17 @@ export function BeforeAfter({
   const [pos, setPos] = useState(50);
   const ref = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
+  const [boxW, setBoxW] = useState(0);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const sync = () => setBoxW(el.clientWidth);
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [before, after]);
 
   const move = (clientX: number) => {
     if (!ref.current) return;
@@ -20,45 +31,48 @@ export function BeforeAfter({
     setPos(Math.max(0, Math.min(100, pct)));
   };
 
+  const onDown = (clientX: number) => {
+    dragging.current = true;
+    move(clientX);
+  };
+
   return (
     <div
       ref={ref}
       className="relative w-full overflow-hidden rounded-2xl select-none cursor-ew-resize bg-black"
-      onMouseDown={(e) => {
-        dragging.current = true;
-        move(e.clientX);
-      }}
+      onMouseDown={(e) => onDown(e.clientX)}
       onMouseMove={(e) => dragging.current && move(e.clientX)}
       onMouseUp={() => (dragging.current = false)}
       onMouseLeave={() => (dragging.current = false)}
-      onTouchStart={(e) => {
-        dragging.current = true;
-        move(e.touches[0].clientX);
-      }}
+      onTouchStart={(e) => onDown(e.touches[0].clientX)}
       onTouchMove={(e) => dragging.current && move(e.touches[0].clientX)}
       onTouchEnd={() => (dragging.current = false)}
     >
-      {/* After (base) */}
+      {/* Natural height from the edited image */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={after} alt="edited" className="block w-full h-auto" />
+      <img
+        src={after}
+        alt="edited"
+        className="block w-full h-auto pointer-events-none"
+        draggable={false}
+      />
 
-      {/* Before (clipped) */}
       <div
-        className="absolute inset-0 overflow-hidden"
+        className="absolute inset-0 overflow-hidden pointer-events-none"
         style={{ width: `${pos}%` }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={before}
           alt="original"
-          className="block h-full w-auto max-w-none"
-          style={{ width: `${100 / (pos / 100)}%`, maxWidth: "none" }}
+          className="absolute top-0 left-0 h-full max-w-none object-cover object-top pointer-events-none"
+          style={{ width: boxW ? `${boxW}px` : "100%" }}
+          draggable={false}
         />
       </div>
 
-      {/* Divider */}
       <div
-        className="absolute top-0 bottom-0 w-0.5 bg-white/90 shadow-[0_0_20px_rgba(255,255,255,0.6)]"
+        className="absolute top-0 bottom-0 w-0.5 bg-white/90 shadow-[0_0_16px_rgba(255,255,255,0.5)] pointer-events-none"
         style={{ left: `${pos}%` }}
       >
         <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-10 h-10 rounded-full bg-white shadow-xl grid place-items-center">
@@ -69,11 +83,10 @@ export function BeforeAfter({
         </div>
       </div>
 
-      {/* Labels */}
-      <div className="absolute top-3 left-3 text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-full bg-black/70 backdrop-blur text-white/90">
+      <div className="absolute top-3 left-3 text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-full bg-black/70 backdrop-blur text-white/90 pointer-events-none">
         Before
       </div>
-      <div className="absolute top-3 right-3 text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-full bg-gradient-to-r from-violet-600 to-pink-600 text-white">
+      <div className="absolute top-3 right-3 text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-full bg-gradient-to-r from-violet-600 to-pink-600 text-white pointer-events-none">
         Kroma
       </div>
     </div>
