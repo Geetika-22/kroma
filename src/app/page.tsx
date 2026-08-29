@@ -8,6 +8,8 @@ import { KROMA_PRESETS } from "@/lib/kroma-prompt";
 import { SITE_CONFIG } from "@/lib/site-config";
 import { KeysPanel } from "@/components/KeysPanel";
 import { loadUserKeys, userKeyHeaders } from "@/lib/user-keys";
+import { StudioAtmosphere, CreativeWhisper } from "@/components/StudioAtmosphere";
+import { CreativeStrip } from "@/components/CreativeStrip";
 
 type HistoryItem = {
   id: number;
@@ -285,18 +287,17 @@ export default function KromaPage() {
 
   return (
     <main className="kroma-bg min-h-screen relative overflow-hidden">
-      {/* Aurora */}
-      <div className="kroma-aurora absolute inset-0 opacity-40 pointer-events-none" />
+      <StudioAtmosphere />
 
       {/* Nav */}
-      <nav className="relative z-10 flex items-center justify-between px-6 lg:px-10 py-5 border-b border-white/5">
+      <nav className="relative z-10 flex items-center justify-between px-6 lg:px-10 py-5 border-b border-white/5 backdrop-blur-md bg-black/20 sticky top-0">
         <KromaLogo />
         <div className="hidden md:flex items-center gap-6 text-sm text-slate-300/70">
-          <a href="#editor" className="hover:text-white transition">Editor</a>
-          <a href="#featured" className="hover:text-white transition">Featured</a>
-          <a href="#how" className="hover:text-white transition">How it works</a>
-          <a href="#gallery" className="hover:text-white transition">Gallery</a>
-          <a href="/about" className="hover:text-white transition">About</a>
+          <a href="#editor" className="kroma-nav-link hover:text-white transition">Editor</a>
+          <a href="#featured" className="kroma-nav-link hover:text-white transition">Featured</a>
+          <a href="#how" className="kroma-nav-link hover:text-white transition">How it works</a>
+          <a href="#gallery" className="kroma-nav-link hover:text-white transition">Gallery</a>
+          <a href="/about" className="kroma-nav-link hover:text-white transition">About</a>
         </div>
         <a
           href="https://aistudio.google.com/apikey"
@@ -310,9 +311,9 @@ export default function KromaPage() {
       </nav>
 
       {/* Hero */}
-      <section className="relative z-10 px-6 lg:px-10 pt-16 pb-10 text-center max-w-5xl mx-auto">
+      <section className="relative z-10 px-6 lg:px-10 pt-16 pb-10 text-center max-w-5xl mx-auto kroma-fade-up">
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-violet-400/30 bg-violet-500/10 text-violet-200 text-xs font-semibold uppercase tracking-[0.2em] mb-6">
-          ✨ Built by a CSBS Student
+          ✨ Your pocket studio
         </div>
         <h1 className="kroma-display text-5xl md:text-7xl font-semibold tracking-tight leading-[1.08] kroma-gradient-text">
           The smartest way
@@ -322,9 +323,10 @@ export default function KromaPage() {
           and reimagine your image.
         </h1>
         <p className="mt-6 text-slate-300/80 text-lg md:text-xl max-w-2xl mx-auto">
-          Your personal AI photo studio right in your pocket —
+          Play with light, place, and mood —
           <span className="text-white"> without ever changing the true nature of a human or object.</span>
         </p>
+        <CreativeWhisper />
 
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3 text-xs text-slate-400">
           <Badge>🔒 Face preserved</Badge>
@@ -332,7 +334,23 @@ export default function KromaPage() {
           <Badge>🧬 Identity locked</Badge>
           <Badge>⚡ ~5s per edit</Badge>
         </div>
+        <a
+          href="#editor"
+          className="kroma-btn-primary mt-8 inline-flex items-center gap-2 px-7 py-3.5 rounded-full text-sm font-bold tracking-wide text-white"
+        >
+          Open the studio
+        </a>
       </section>
+
+      <div className="relative z-10 kroma-marquee py-3 mb-8 border-y border-white/5 bg-white/[0.02]">
+        <div className="kroma-marquee-track text-[11px] uppercase tracking-[0.35em] text-violet-200/70 font-semibold">
+          {["Reimagine", "Golden hour", "Cinematic", "Studio light", "Neon night", "Keep the face", "Change the world", "Restore", "Outfit", "Mood", "Reimagine", "Golden hour", "Cinematic", "Studio light", "Neon night", "Keep the face", "Change the world", "Restore"].map((w, i) => (
+            <span key={`${w}-${i}`}>{w} ·</span>
+          ))}
+        </div>
+      </div>
+
+      <CreativeStrip />
 
       {/* Editor */}
       <section id="editor" className="relative z-10 px-4 lg:px-10 pb-20">
@@ -551,7 +569,7 @@ export default function KromaPage() {
                 disabled={loading || !file}
                 className="kroma-btn-primary mt-5 w-full py-4 rounded-2xl font-black uppercase tracking-widest text-sm text-white"
               >
-                {loading ? "Kroma is editing…" : "Generate with Kroma"}
+                {loading ? "Painting your vision…" : "✦ Generate with Kroma"}
               </button>
 
               {error && (
@@ -615,7 +633,7 @@ export default function KromaPage() {
               {!loading && !result && !preview && (
                 <div className="flex-1 grid place-items-center text-center">
                   <div>
-                    <h3 className="text-xl font-bold text-white">Ready when you are.</h3>
+                    <h3 className="text-xl font-bold text-white">A blank canvas. Your move.</h3>
                     <p className="text-slate-400 mt-2 text-sm max-w-xs mx-auto">
                       Upload a photo, describe your vision, and Kroma will reimagine it — while keeping you exactly you.
                     </p>
@@ -734,7 +752,7 @@ export default function KromaPage() {
           </a>
         </div>
         <p className="text-xs text-slate-500 mt-6">
-          Built with 💜 by <b className="text-slate-300">{SITE_CONFIG.authorName}</b> — {SITE_CONFIG.college}
+          Built with 💜 by <b className="text-slate-300">Geetika</b> — 2nd-year CSBS student
         </p>
       </footer>
     </main>

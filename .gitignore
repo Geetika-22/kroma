@@ -26,8 +26,10 @@ yarn-error.log*
 
 # local env — NEVER commit API keys!
 .env
+.env.*
 .env*.local
 .env.production
+!.env.example
 
 # vercel
 .vercel

@@ -8,7 +8,7 @@
  */
 
 export const SITE_CONFIG = {
-  authorName: "Geetika Pushparaj",
+  authorName: "Geetika",
   email: "geetikapushparaj@gmail.com",
   linkedin: "https://www.linkedin.com/in/geetika-pushparaj-351134391",
   github: "https://github.com/Geetika-22",

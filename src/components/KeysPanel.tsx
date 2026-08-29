@@ -33,8 +33,8 @@ export function KeysPanel() {
           </div>
           <div className="text-xs text-slate-400 mt-1">
             {hasAny
-              ? "Keys saved in this browser — used only for your edits"
-              : "Paste a free Gemini / OpenRouter / Grok key to generate live edits"}
+              ? "Your key, your billing — never shared, never stored on our server"
+              : "Bring your own API keys to edit."}
           </div>
         </div>
         <span className="text-violet-300 text-sm">{open ? "▴" : "▾"}</span>

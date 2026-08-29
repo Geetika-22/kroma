@@ -94,6 +94,149 @@ h3,
   cursor: not-allowed;
 }
 
+.kroma-btn-primary {
+  position: relative;
+  overflow: hidden;
+}
+.kroma-btn-primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, 0.28) 50%, transparent 60%);
+  transform: translateX(-120%);
+  animation: kroma-sheen 3.6s ease-in-out infinite;
+}
+@keyframes kroma-sheen {
+  0%, 55% { transform: translateX(-120%); }
+  75%, 100% { transform: translateX(120%); }
+}
+
+.kroma-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay;
+}
+
+.kroma-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(40px);
+  animation: kroma-float 14s ease-in-out infinite;
+}
+.kroma-orb-a {
+  width: 280px; height: 280px; top: 8%; left: -4%;
+  background: radial-gradient(circle, rgba(167, 139, 250, 0.35), transparent 70%);
+}
+.kroma-orb-b {
+  width: 340px; height: 340px; top: 30%; right: -8%;
+  background: radial-gradient(circle, rgba(236, 72, 153, 0.28), transparent 70%);
+  animation-delay: -4s;
+}
+.kroma-orb-c {
+  width: 220px; height: 220px; bottom: 10%; left: 30%;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.18), transparent 70%);
+  animation-delay: -8s;
+}
+@keyframes kroma-float {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(24px, -30px) scale(1.08); }
+}
+
+.kroma-sparkle {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  background: white;
+  border-radius: 9999px;
+  box-shadow: 0 0 12px 3px rgba(232, 121, 249, 0.7);
+  animation: kroma-twinkle 3.4s ease-in-out infinite;
+}
+@keyframes kroma-twinkle {
+  0%, 100% { opacity: 0.15; transform: scale(0.6); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
+.kroma-whisper { mask-image: linear-gradient(to bottom, transparent, black 20%, black 80%, transparent); }
+.kroma-whisper-track { animation: kroma-whisper 16s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+@keyframes kroma-whisper {
+  0%, 12% { transform: translateY(0); }
+  20%, 32% { transform: translateY(-1.75rem); }
+  40%, 52% { transform: translateY(-3.5rem); }
+  60%, 72% { transform: translateY(-5.25rem); }
+  80%, 92% { transform: translateY(-7rem); }
+  100% { transform: translateY(-8.75rem); }
+}
+
+.kroma-fade-up {
+  animation: kroma-fade-up 0.8s ease both;
+}
+@keyframes kroma-fade-up {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.kroma-card {
+  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+.kroma-card:hover {
+  border-color: rgba(167, 139, 250, 0.35);
+  box-shadow:
+    0 16px 50px rgba(76, 29, 149, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.kroma-marquee {
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
+}
+.kroma-marquee-track {
+  display: flex;
+  gap: 2.5rem;
+  width: max-content;
+  animation: kroma-marquee 28s linear infinite;
+}
+@keyframes kroma-marquee {
+  to { transform: translateX(-50%); }
+}
+
+.kroma-paint {
+  width: 88px;
+  height: 88px;
+  border-radius: 9999px;
+  border: 2px solid rgba(167, 139, 250, 0.25);
+  border-top-color: #e879f9;
+  animation: spin 1s linear infinite;
+  box-shadow: 0 0 40px rgba(168, 85, 247, 0.35);
+}
+
+.kroma-nav-link {
+  position: relative;
+}
+.kroma-nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #c4b5fd, transparent);
+  transform: scaleX(0);
+  transition: transform 0.25s ease;
+}
+.kroma-nav-link:hover::after { transform: scaleX(1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .kroma-aurora::before,
+  .kroma-orb,
+  .kroma-sparkle,
+  .kroma-whisper-track,
+  .kroma-marquee-track,
+  .kroma-btn-primary::after,
+  .kroma-paint,
+  .kroma-fade-up {
+    animation: none !important;
+  }
+}
+
 /* Preset chip */
 .kroma-chip {
   background: rgba(139, 92, 246, 0.08);

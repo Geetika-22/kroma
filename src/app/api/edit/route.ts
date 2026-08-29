@@ -38,13 +38,20 @@ function readUserKey(req: NextRequest, header: string): string | undefined {
 }
 
 export async function POST(req: NextRequest) {
+  // Public site never uses server billing unless you explicitly opt in.
+  // Visitors must paste their own key in the UI (browser only).
+  const allowServerKeys = process.env.KROMA_USE_SERVER_KEYS === "true";
   const geminiKey =
-    readUserKey(req, "x-kroma-gemini-key") || process.env.GEMINI_API_KEY;
+    readUserKey(req, "x-kroma-gemini-key") ||
+    (allowServerKeys ? process.env.GEMINI_API_KEY : undefined);
   const openRouterKey =
-    readUserKey(req, "x-kroma-openrouter-key") || process.env.OPENROUTER_API_KEY;
-  const grokKey = readUserKey(req, "x-kroma-grok-key") || process.env.XAI_API_KEY;
-  const openAiKey = process.env.OPENAI_API_KEY;
-  const hfKey = process.env.HUGGINGFACE_API_KEY;
+    readUserKey(req, "x-kroma-openrouter-key") ||
+    (allowServerKeys ? process.env.OPENROUTER_API_KEY : undefined);
+  const grokKey =
+    readUserKey(req, "x-kroma-grok-key") ||
+    (allowServerKeys ? process.env.XAI_API_KEY : undefined);
+  const openAiKey = allowServerKeys ? process.env.OPENAI_API_KEY : undefined;
+  const hfKey = allowServerKeys ? process.env.HUGGINGFACE_API_KEY : undefined;
 
   if (!geminiKey && !openRouterKey && !openAiKey && !hfKey && !grokKey) {
     return Response.json(

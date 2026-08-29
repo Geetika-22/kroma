@@ -2,12 +2,13 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function GET() {
+  // Do not advertise server keys as "configured" — visitors use their own.
   const providers = [
-    { id: "gemini", label: "Google Gemini 2.5", configured: !!process.env.GEMINI_API_KEY },
-    { id: "openai", label: "OpenAI gpt-image-1", configured: !!process.env.OPENAI_API_KEY },
-    { id: "openrouter", label: "OpenRouter", configured: !!process.env.OPENROUTER_API_KEY },
-    { id: "grok", label: "Grok (xAI)", configured: !!process.env.XAI_API_KEY },
-    { id: "huggingface", label: "HuggingFace", configured: !!process.env.HUGGINGFACE_API_KEY },
+    { id: "gemini", label: "Google Gemini 2.5", configured: false },
+    { id: "openai", label: "OpenAI gpt-image-1", configured: false },
+    { id: "openrouter", label: "OpenRouter", configured: false },
+    { id: "grok", label: "Grok (xAI)", configured: false },
+    { id: "huggingface", label: "HuggingFace", configured: false },
   ];
   const anyConfigured = providers.some((p) => p.configured);
   return Response.json({
